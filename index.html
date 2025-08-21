@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendario Interactivo de Citas - 2025 y 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+    /* --- INICIO DE ESTILOS AÑADIDOS Y MEJORADOS --- */
+    body {
+        font-family: 'Roboto', sans-serif;
+        background-color: #f4f7f6;
+        color: #333;
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+    }
+    main {
+        width: 100%;
+        max-width: 900px;
+    }
+    header {
+        text-align: center;
+        margin-bottom: 2rem;
+        color: #005a8d;
+    }
+    .months-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 15px;
+        justify-content: center;
+    }
+    .month-card {
+        background-color: #fff;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 20px;
+        width: 150px;
+        text-align: center;
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    .month-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .month-card strong {
+        font-size: 1.1em;
+        color: #333;
+    }
+    .month-card span {
+        font-size: 0.9em;
+        color: #777;
+    }
+    .calendar-container {
+        display: none; /* Se muestra con JS */
+        background-color: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    #calendar-title {
+        text-align: center;
+        margin-top: 0;
+        color: #005a8d;
+    }
+    .controls {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+    }
+    .btn {
+        background-color: #007bff;
+        color: white;
+        border: none;
+        padding: 10px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-weight: 700;
+        transition: background-color 0.2s;
+    }
+    .btn:hover {
+        background-color: #0056b3;
+    }
+    .legend {
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        margin-bottom: 1.5rem;
+    }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        font-size: 0.9em;
+    }
+    .legend-box {
+        width: 15px;
+        height: 15px;
+        margin-right: 8px;
+        border: 1px solid #ccc;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+    th, td {
+        text-align: center;
+        padding: 15px 0;
+        border: 1px solid #e0e0e0;
+        font-weight: 400;
+    }
+    th {
+        background-color: #f2f2f2;
+        font-weight: 700;
+    }
+    td {
+        cursor: pointer;
+        transition: background-color 0.3s;
+        font-weight: 700;
+    }
+    td.empty {
+        background-color: #f9f9f9;
+        cursor: default;
+    }
+
+    /* Reglas de estilo para los estados de las citas (ESTO ES LO QUE FALTABA) */
+    td.available {
+        background-color: #e8f5e9; /* Verde claro */
+        color: #2e7d32;
+    }
+    td.busy {
+        background-color: #ffebee; /* Rojo claro */
+        color: #c62828;
+    }
+    td.pending {
+        background-color: #fffde7; /* Amarillo claro */
+        color: #f57f17;
+    }
+    /* --- FIN DE ESTILOS AÑADIDOS --- */
+</style>
+</head>
+<body>
+<header>
+    <h1>Calendario Interactivo de Citas 2025-2026</h1>
+</header>
+<main>
+    <div id="month-selection" class="months-grid"></div>
+    <div id="calendar-view" class="calendar-container">
+        <div class="controls">
+            <button class="btn" onclick="backToMonths()">⬅ Volver</button>
+            <button class="btn" onclick="exportCalendar()">Exportar como JPG</button>
+        </div>
+        <h2 id="calendar-title"></h2>
+        <div class="legend">
+            <span class="legend-item"><div class="legend-box" style="background:#e8f5e9"></div>Disponible</span>
+            <span class="legend-item"><div class="legend-box" style="background:#ffebee"></div>Ocupado</span>
+            <span class="legend-item"><div class="legend-box" style="background:#fffde7"></div>Por confirmar</span>
+        </div>
+        <div id="calendar"></div>
+    </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+// Tu JavaScript original no necesita cambios, ya que su lógica es correcta.
+const appointments = {};
+const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const statusCycle = ['available','busy','pending'];
+const statusStyles = {
+    available: { bg: '#e8f5e9', text: '#2e7d32' },
+    busy: { bg: '#ffebee', text: '#c62828' },
+    pending: { bg: '#fffde7', text: '#f57f17' }
+};
+
+function generateMonthSelection(){
+    const grid = document.getElementById('month-selection');
+    grid.innerHTML = '';
+    [2025, 2026].forEach(year => {
+        monthNames.forEach((name, i) => {
+            const card = document.createElement('div');
+            card.className = 'month-card';
+            card.innerHTML = `<strong>${name}</strong><br><span>${year}</span>`;
+            card.onclick = () => showCalendar(year, i);
+            grid.appendChild(card);
+        });
+    });
+}
+
+function showCalendar(year, month){
+    document.getElementById('month-selection').style.display = 'none';
+    document.getElementById('calendar-view').style.display = 'block';
+    document.getElementById('calendar-title').innerText = `${monthNames[month]} ${year}`;
+    const calendarDiv = document.getElementById('calendar');
+    calendarDiv.innerHTML = '';
+    const table = document.createElement('table');
+    const thead = table.createTHead();
+    const headerRow = thead.insertRow();
+    ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'].forEach(d => {
+        const th = document.createElement('th');
+        th.innerText = d;
+        headerRow.appendChild(th);
+    });
+    const tbody = table.createTBody();
+    let row = tbody.insertRow();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    for(let i=0; i<firstDay; i++) row.insertCell().className = 'empty';
+    for(let day=1; day<=daysInMonth; day++){
+        if(row.cells.length === 7) row = tbody.insertRow();
+        const cell = row.insertCell();
+        cell.innerText = day;
+        const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+        const status = appointments[dateStr] || 'available';
+        cell.className = status; // Esto ahora sí aplicará los estilos CSS
+        cell.dataset.date = dateStr;
+        cell.onclick = () => changeDayStatus(cell);
+    }
+    while(row.cells.length < 7) row.insertCell().className = 'empty';
+    calendarDiv.appendChild(table);
+}
+
+function changeDayStatus(cell){
+    const dateStr = cell.dataset.date;
+    const current = appointments[dateStr] || 'available';
+    const next = statusCycle[(statusCycle.indexOf(current) + 1) % statusCycle.length];
+    if(next === 'available') delete appointments[dateStr]; else appointments[dateStr] = next;
+    cell.className = next; // Cambia la clase para que el CSS actúe
+}
+
+function backToMonths(){
+    document.getElementById('calendar-view').style.display = 'none';
+    document.getElementById('month-selection').style.display = 'flex';
+}
+
+function exportCalendar(){
+    const calendarView = document.getElementById('calendar-view');
+    const controls = calendarView.querySelector('.controls');
+    controls.style.visibility = 'hidden'; // Oculta los botones
+    html2canvas(calendarView, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        onclone: (doc) => {
+            // Este clonado asegura que la exportación sea idéntica a la vista en vivo
+            doc.querySelectorAll('td[data-date]').forEach(cell => {
+                const dateStr = cell.dataset.date;
+                const status = appointments[dateStr] || 'available';
+                const styles = statusStyles[status];
+                cell.style.backgroundColor = styles.bg;
+                cell.style.color = styles.text;
+                cell.style.fontWeight = '700';
+            });
+        }
+    }).then(canvas => {
+        const link = document.createElement('a');
+        const title = document.getElementById('calendar-title').innerText.replace(/ /g,'_');
+        link.download = `Calendario_${title}.jpg`;
+        link.href = canvas.toDataURL('image/jpeg', 0.95);
+        link.click();
+        controls.style.visibility = 'visible'; // Vuelve a mostrar los botones
+    });
+}
+
+document.addEventListener('DOMContentLoaded', generateMonthSelection);
+</script>
+</body>
+</html>
